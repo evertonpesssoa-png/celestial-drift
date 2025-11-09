@@ -153,8 +153,8 @@ class SpaceRenderer {
 
     texLoader.load('/assets/textures/noise/noise.png', (tex) => {
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.minFilter = THREE.NearestFilter;
-      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
       tex.generateMipmaps = false;
       tex.encoding = THREE.LinearEncoding;
       tex.needsUpdate = true;

@@ -1,7 +1,7 @@
 /*
 * Inspired by: https://www.shadertoy.com/view/4llfzj
 */
-precision mediump float;
+precision highp float;
 
 uniform float uTime;
 uniform vec2 uResolution;
