@@ -1,7 +1,7 @@
 /*
 * Inspired by: https://www.shadertoy.com/view/4llfzj
 */
-precision highp float;
+precision mediump float;
 
 uniform float uTime;
 uniform vec2 uResolution;
@@ -55,13 +55,41 @@ float computeFBM(in vec2 pos)
     float sum = 0.0;
     float maxAmp = 0.0;
 
-    for (int i = 0; i < 8; ++i) {
-        if (i >= uFbmOctaves) break;
+    if (uFbmOctaves >= 1) {
         sum += noise2D(pos) * amp;
         maxAmp += amp;
         amp *= 0.5;
         pos *= uFbmLacunarity;
     }
+    if (uFbmOctaves >= 2) {
+        sum += noise2D(pos) * amp;
+        maxAmp += amp;
+        amp *= 0.5;
+        pos *= uFbmLacunarity;
+    }
+    if (uFbmOctaves >= 3) {
+        sum += noise2D(pos) * amp;
+        maxAmp += amp;
+        amp *= 0.5;
+        pos *= uFbmLacunarity;
+    }
+    if (uFbmOctaves >= 4) {
+        sum += noise2D(pos) * amp;
+        maxAmp += amp;
+        amp *= 0.5;
+        pos *= uFbmLacunarity;
+    }
+    if (uFbmOctaves >= 5) {
+        sum += noise2D(pos) * amp;
+        maxAmp += amp;
+        amp *= 0.5;
+        pos *= uFbmLacunarity;
+    }
+    if (uFbmOctaves >= 6) {
+        sum += noise2D(pos) * amp;
+        maxAmp += amp;
+    }
+
     return sum / maxAmp;
 }
 
@@ -74,7 +102,8 @@ void main() {
     mat2 rot = mat2(c, -s, s, c);
     vec2 warpedPos = screenPos * rot;
 
-    float sceneNoise = computeFBM(warpedPos * uFbmScale + vec2(50.0) + uTime * 0.015625 * uTimeScale);
+    float timeOffset = uTime * 0.015625 * uTimeScale;
+    float sceneNoise = computeFBM(warpedPos * uFbmScale + vec2(50.0) + timeOffset);
     warpedPos += vec2(sceneNoise) * uWarpAmount;
 
     vec2 uvCenter = vUv - vec2(0.5);
@@ -82,7 +111,7 @@ void main() {
 
     float edgeFalloff = smoothstep(uEdgeSmoothMax, uEdgeSmoothMin, distFromCenter);
 
-    float edgeNoise = computeFBM(vUv * 8.0 + uTime * 0.05);
+    float edgeNoise = computeFBM(vUv * 10.0 + uTime * 0.05);
     float noisyEdge = smoothstep(0.95 + edgeNoise * 0.15, 0.3, distFromCenter);
 
     float finalEdgeMask = mix(edgeFalloff, noisyEdge, 0.5);
@@ -90,7 +119,7 @@ void main() {
     float centralFalloff = clamp(1.0 - abs(screenPos.y), 0.0, 1.0);
     float xDirFalloff = (cos(screenPos.x * 2.0) * 0.5 + 0.5);
     float centralFalloffWarped = 1.0 - abs(warpedPos.y);
-    float lowFreqFalloffNoise = computeFBM(warpedPos * 4.0 - uTime * 0.035625 * uTimeScale);
+    float lowFreqFalloffNoise = computeFBM(warpedPos * 4.0 - uTime * 0.05 * uTimeScale);
 
     float colorT = sceneNoise * uColorT_sceneNoise + lowFreqFalloffNoise * uColorT_lowFreqNoise;
     vec3 col;
@@ -103,7 +132,7 @@ void main() {
     vec3 backgroundCol = vibrantColor * uBackgroundIntensity
             * pow(centralFalloffWarped, uCentralFalloffPower)
             * lowFreqFalloffNoise
-            * pow(xDirFalloff, 0.00001);
+            * pow(xDirFalloff, 0.001);
 
     vec3 brightAccent = col * uAccentIntensity;
     backgroundCol += brightAccent * pow(centralFalloff, uAccentFalloffPower) * lowFreqFalloffNoise * pow(xDirFalloff, 2.0);

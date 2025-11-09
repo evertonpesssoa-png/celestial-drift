@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import GUI from 'lil-gui';
 import nebulaVertexShader from './shaders/nebula/vertex.glsl';
 import nebulaFragmentShader from './shaders/nebula/fragment.glsl';
 import './style.css';
+import Stats from 'three/examples/jsm/libs/stats.module.js';
 
 class SpaceRenderer {
   constructor() {
@@ -37,7 +38,7 @@ class SpaceRenderer {
       uColorT_lowFreqNoise: 0.2,
       uWarpAmount: 0.6,
       uRotationAmount: 0.25,
-      uFbmOctaves: 5,
+      uFbmOctaves: 6,
       uFbmScale: 2.8,
       uFbmLacunarity: 2.5,
       uBackgroundIntensity: 5.0,
@@ -57,6 +58,7 @@ class SpaceRenderer {
     this.initControls();
     this.initGUI();
     this.initEventListeners();
+    this.initStatsMonitor();
     this.startAnimationLoop();
   }
 
@@ -445,6 +447,11 @@ class SpaceRenderer {
     window.addEventListener('resize', () => this.handleResize());
   }
 
+  initStatsMonitor() {
+    this.statsNative = new Stats();
+    document.body.append(this.statsNative.dom);
+  }
+
   handleResize() {
     this.sizes.width = window.innerWidth;
     this.sizes.height = window.innerHeight;
@@ -473,6 +480,7 @@ class SpaceRenderer {
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+    this.statsNative.update();
     window.requestAnimationFrame(() => this.animate());
   }
 
