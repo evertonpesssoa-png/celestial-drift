@@ -133,7 +133,6 @@ void main() {
             * pow(centralFalloffWarped, uCentralFalloffPower)
             * lowFreqFalloffNoise
             * pow(xDirFalloff, 0.001);
-
     vec3 brightAccent = col * uAccentIntensity;
     backgroundCol += brightAccent * pow(centralFalloff, uAccentFalloffPower) * lowFreqFalloffNoise * pow(xDirFalloff, 2.0);
 
