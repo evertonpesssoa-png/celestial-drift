@@ -18,7 +18,10 @@ import asteroidsFragmentShader from './shaders/asteroids/fragment.glsl';
 
 class SpaceRenderer {
   constructor() {
-    this.gui = new GUI();
+    const urlParams = new URLSearchParams(window.location.search);
+    this.debugMode = urlParams.get('mode') === 'debug';
+
+    this.gui = this.debugMode ? new GUI() : null;
     this.canvas = document.querySelector('canvas.webgl');
     this.scene = new THREE.Scene();
     this.sizes = {
@@ -26,6 +29,44 @@ class SpaceRenderer {
       height: window.innerHeight,
     };
     this.clock = new THREE.Clock();
+
+    this.loadingManager = new THREE.LoadingManager();
+    this.loaderDiv = document.getElementById('loader');
+    this.loaderButton = document.getElementById('loader-button');
+    this.loaderText = document.getElementById('loader-text');
+    this.isLoaded = false;
+
+    this.loadingManager.onStart = (url, itemsLoaded, itemsTotal) => {
+      console.log(`Started loading: ${url}`);
+    };
+
+    this.loadingManager.onProgress = (url, itemsLoaded, itemsTotal) => {
+      const progress = (itemsLoaded / itemsTotal) * 100;
+      console.log(
+        `Loading: ${itemsLoaded}/${itemsTotal} - ${Math.round(progress)}%`
+      );
+    };
+
+    this.loadingManager.onLoad = () => {
+      console.log('All assets loaded!');
+      this.isLoaded = true;
+      this.loaderText.textContent = 'BEGIN';
+      this.loaderButton.classList.remove('loading');
+
+      this.loaderButton.addEventListener('click', () => {
+        if (this.isLoaded) {
+          this.loaderButton.style.cursor = 'pointer';
+          this.loaderDiv.classList.add('hidden');
+          this.startAnimationLoop();
+        }
+      });
+    };
+
+    this.loadingManager.onError = (url) => {
+      console.error(`Error loading: ${url}`);
+    };
+
+    this.loaderButton.classList.add('loading');
 
     this.nebulaShaderParams = {
       paletteA_r: 0.14,
@@ -145,8 +186,8 @@ class SpaceRenderer {
     };
 
     this.asteroidColors = {
-      type1: '#949494',
-      type2: '#9e9e9e',
+      type1: '#787878',
+      type2: '#808080',
     };
 
     this.asteroidModel1 = null;
@@ -168,15 +209,16 @@ class SpaceRenderer {
     this.initRenderer();
     this.initRayCaster();
     this.initControls();
-    this.initGUI();
+    if (this.debugMode) {
+      this.initGUI();
+      this.initStatsMonitor();
+    }
     this.initEventListeners();
-    this.initStatsMonitor();
-    this.startAnimationLoop();
   }
 
   initNebula() {
-    const gltfLoader = new GLTFLoader();
-    const texLoader = new THREE.TextureLoader();
+    const gltfLoader = new GLTFLoader(this.loadingManager);
+    const texLoader = new THREE.TextureLoader(this.loadingManager);
 
     const placeholder = new THREE.DataTexture(
       new Uint8Array([128, 128, 128, 255]),
@@ -330,7 +372,7 @@ class SpaceRenderer {
           value: new THREE.Vector2(this.sizes.width, this.sizes.height),
         },
         uTexture: {
-          value: new THREE.TextureLoader().load(
+          value: new THREE.TextureLoader(this.loadingManager).load(
             '/assets/textures/particles/particle.jpg'
           ),
         },
@@ -405,7 +447,7 @@ class SpaceRenderer {
           value: new THREE.Vector2(this.sizes.width, this.sizes.height),
         },
         uTexture: {
-          value: new THREE.TextureLoader().load(
+          value: new THREE.TextureLoader(this.loadingManager).load(
             '/assets/textures/particles/particle.jpg'
           ),
         },
@@ -459,7 +501,7 @@ class SpaceRenderer {
   initAsteroids() {
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('/draco/');
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = new GLTFLoader(this.loadingManager);
     gltfLoader.setDRACOLoader(dracoLoader);
 
     gltfLoader.load('/assets/models/asteroid_01.glb', (gltf) => {
@@ -800,7 +842,7 @@ class SpaceRenderer {
   }
 
   initCubeMap() {
-    const cubeTextureLoader = new THREE.CubeTextureLoader();
+    const cubeTextureLoader = new THREE.CubeTextureLoader(this.loadingManager);
 
     this.environmentMap = cubeTextureLoader.load(
       [
@@ -898,6 +940,8 @@ class SpaceRenderer {
   }
 
   initGUI() {
+    if (!this.gui) return;
+    
     const nebulaFolder = this.gui.addFolder('Nebula Settings');
 
     const transformFolder = nebulaFolder.addFolder('Transform');
@@ -1601,7 +1645,9 @@ class SpaceRenderer {
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
-    this.statsNative.update();
+    if (this.statsNative) {
+      this.statsNative.update();
+    }
 
     window.requestAnimationFrame(() => this.animate());
   }
