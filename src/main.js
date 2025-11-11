@@ -12,6 +12,8 @@ import ambientStarsVertexShader from './shaders/ambientStars/vertex.glsl';
 import ambientStarsFragmentShader from './shaders/ambientStars/fragment.glsl';
 import spaceVertexShader from './shaders/Space/vertex.glsl';
 import spaceFragmentShader from './shaders/Space/fragment.glsl';
+import asteroidsVertexShader from './shaders/asteroids/vertex.glsl';
+import asteroidsFragmentShader from './shaders/asteroids/fragment.glsl';
 
 class SpaceRenderer {
   constructor() {
@@ -79,9 +81,9 @@ class SpaceRenderer {
       stop0Pos: 0.0,
       stop1Color: '#180d01',
       stop1Pos: 0.35,
-      stop2Color: '#021a2c',
+      stop2Color: '#021422',
       stop2Pos: 0.65,
-      stop3Color: '#0f0a00',
+      stop3Color: '#140e00',
       stop3Pos: 0.71,
       uScale: 1.5,
       uDensity: 1.11,
@@ -92,10 +94,52 @@ class SpaceRenderer {
       uGlowIntensity: 0.5,
     };
 
+    this.asteroidParams = {
+      count: 30,
+      minRadius: 1,
+      maxRadius: 20,
+      orbitSpeed: 0.06,
+      rotationSpeed: 1.1,
+      verticalSpread: 15.0,
+      asteroidSizeFactor: 0.55,
+    };
+
+    this.asteroidUniformDefaults = {
+      uAmbient: 1.0,
+      uDiffuseStrength: 1.1,
+      uEnvMapIntensity: 2.5,
+      uEnvLightStrength: 0.15,
+      uRoughness: 0.95,
+      uReflectionStrength: 0.02,
+      uRimStrength: 0.83,
+      uRimPower: 4.0,
+      uVariationScale: 10.0,
+      uVariationStrength: 0.1,
+      uLightPosition: new THREE.Vector3(-20, 7.5, 27),
+      uEnvMapIntensity: 1.8,
+      uEnvLightStrength: 0.1,
+    };
+
+    this.asteroidColors = {
+      type1: '#919191',
+      type2: '#808080',
+    };
+
+    this.asteroidModel1 = null;
+    this.asteroidModel2 = null;
+    this.asteroidMesh1 = null;
+    this.asteroidMesh2 = null;
+    this.asteroidMaterial1 = null;
+    this.asteroidMaterial2 = null;
+
     this.initNebula();
     this.initStars();
     this.initAmbientStars();
     this.initSpaceSphere();
+    this.initAsteroids();
+    this.initLights();
+    this.initCubeMap();
+
     this.initCamera();
     this.initRenderer();
     this.initRayCaster();
@@ -386,6 +430,361 @@ class SpaceRenderer {
     );
     this.ambientStars.renderOrder = -1;
     this.scene.add(this.ambientStars);
+  }
+
+  initAsteroids() {
+    const gltfLoader = new GLTFLoader();
+
+    gltfLoader.load('/assets/models/asteroid_01.glb', (gltf) => {
+      let mesh = null;
+      gltf.scene.traverse((child) => {
+        if (child.isMesh && !mesh) {
+          mesh = child.clone();
+        }
+      });
+      if (mesh) this.asteroidModel1 = mesh;
+      this.tryCreateAsteroidInstances();
+    });
+
+    gltfLoader.load('/assets/models/asteroid_02.glb', (gltf) => {
+      let mesh = null;
+      gltf.scene.traverse((child) => {
+        if (child.isMesh && !mesh) {
+          mesh = child.clone();
+        }
+      });
+      if (mesh) this.asteroidModel2 = mesh;
+      this.tryCreateAsteroidInstances();
+    });
+  }
+
+  tryCreateAsteroidInstances() {
+    if (!this.asteroidModel1 || !this.asteroidModel2) return;
+    this.createAsteroidInstances();
+  }
+
+  createAsteroidMaterial(baseColor) {
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: asteroidsVertexShader,
+      fragmentShader: asteroidsFragmentShader,
+      uniforms: {
+        uTime: { value: 0 },
+        uOrbitSpeed: { value: this.asteroidParams.orbitSpeed },
+        uRotationSpeed: { value: this.asteroidParams.rotationSpeed },
+        uLightPosition: {
+          value: this.asteroidUniformDefaults.uLightPosition.clone(),
+        },
+        uBaseColor: { value: new THREE.Color(baseColor) },
+        uRoughness: { value: this.asteroidUniformDefaults.uRoughness },
+        uEnvironmentMap: { value: this.environmentMap || null },
+        uEnvMapIntensity: {
+          value: this.asteroidUniformDefaults.uEnvMapIntensity,
+        },
+        uAmbient: { value: this.asteroidUniformDefaults.uAmbient },
+        uDiffuseStrength: {
+          value: this.asteroidUniformDefaults.uDiffuseStrength,
+        },
+        uEnvLightStrength: {
+          value: this.asteroidUniformDefaults.uEnvLightStrength,
+        },
+        uReflectionStrength: {
+          value: this.asteroidUniformDefaults.uReflectionStrength,
+        },
+        uRimStrength: { value: this.asteroidUniformDefaults.uRimStrength },
+        uRimPower: { value: this.asteroidUniformDefaults.uRimPower },
+        uVariationScale: {
+          value: this.asteroidUniformDefaults.uVariationScale,
+        },
+        uVariationStrength: {
+          value: this.asteroidUniformDefaults.uVariationStrength,
+        },
+      },
+    });
+    return mat;
+  }
+
+  disposeAsteroidMeshes() {
+    if (this.asteroidMesh1) {
+      this.scene.remove(this.asteroidMesh1);
+      this.asteroidMesh1.geometry.dispose();
+      this.asteroidMesh1 = null;
+    }
+    if (this.asteroidMesh2) {
+      this.scene.remove(this.asteroidMesh2);
+      this.asteroidMesh2.geometry.dispose();
+      this.asteroidMesh2 = null;
+    }
+    if (this.asteroidMaterial1) {
+      this.asteroidMaterial1.dispose();
+      this.asteroidMaterial1 = null;
+    }
+    if (this.asteroidMaterial2) {
+      this.asteroidMaterial2.dispose();
+      this.asteroidMaterial2 = null;
+    }
+  }
+
+  createAsteroidInstances() {
+    this.disposeAsteroidMeshes();
+
+    const count = Math.max(1, Math.floor(this.asteroidParams.count));
+    const halfCount = Math.floor(count / 2);
+
+    const geometry1 = this.asteroidModel1.geometry.clone();
+    const geometry2 = this.asteroidModel2.geometry.clone();
+
+    const orbitParams = new Float32Array(count * 3);
+    const orbitSpeed = new Float32Array(count * 3);
+    const driftParams = new Float32Array(count * 3);
+    const rotationAxis1 = new Float32Array(count * 3);
+    const rotationAxis2 = new Float32Array(count * 3);
+    const rotationSpeeds = new Float32Array(count * 2);
+    const wobbleParams = new Float32Array(count * 3);
+    const scales = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      const radius = lerp(
+        this.asteroidParams.minRadius,
+        this.asteroidParams.maxRadius,
+        Math.pow(Math.random(), 0.5)
+      );
+
+      orbitParams[i * 3] = radius;
+      orbitParams[i * 3 + 1] = phi;
+      orbitParams[i * 3 + 2] = theta;
+
+      const orbitSpeedVal = 0.001 + Math.random() * 0.002;
+      const initialAngle = Math.random() * Math.PI * 2;
+      orbitSpeed[i * 3] = orbitSpeedVal;
+      orbitSpeed[i * 3 + 1] = initialAngle;
+      orbitSpeed[i * 3 + 2] = 0;
+
+      const driftSpeedVal = 0.0005 + Math.random() * 0.001;
+      const driftTheta = Math.random() * Math.PI * 2;
+      const driftPhi = Math.acos(2 * Math.random() - 1);
+      driftParams[i * 3] = driftSpeedVal;
+      driftParams[i * 3 + 1] = driftTheta;
+      driftParams[i * 3 + 2] = driftPhi;
+
+      const axis1 = new THREE.Vector3(
+        Math.random() - 0.5,
+        Math.random() - 0.5,
+        Math.random() - 0.5
+      ).normalize();
+      const axis2 = new THREE.Vector3(
+        Math.random() - 0.5,
+        Math.random() - 0.5,
+        Math.random() - 0.5
+      ).normalize();
+
+      rotationAxis1[i * 3] = axis1.x;
+      rotationAxis1[i * 3 + 1] = axis1.y;
+      rotationAxis1[i * 3 + 2] = axis1.z;
+
+      rotationAxis2[i * 3] = axis2.x;
+      rotationAxis2[i * 3 + 1] = axis2.y;
+      rotationAxis2[i * 3 + 2] = axis2.z;
+
+      rotationSpeeds[i * 2] = 0.2 + Math.random() * 0.8;
+      rotationSpeeds[i * 2 + 1] = 0.2 + Math.random() * 0.8;
+
+      wobbleParams[i * 3] = 0.3 + Math.random() * 1.0;
+      wobbleParams[i * 3 + 1] = 0.05 + Math.random() * 0.15;
+      wobbleParams[i * 3 + 2] = Math.random() * Math.PI * 2;
+
+      scales[i] = 0.1 + this.asteroidParams.asteroidSizeFactor;
+    }
+
+    const addInstanceAttributes = (geometry, startIdx, howMany) => {
+      geometry.setAttribute(
+        'aOrbitParams',
+        new THREE.InstancedBufferAttribute(
+          orbitParams.slice(startIdx * 3, (startIdx + howMany) * 3),
+          3
+        )
+      );
+      geometry.setAttribute(
+        'aOrbitSpeed',
+        new THREE.InstancedBufferAttribute(
+          orbitSpeed.slice(startIdx * 3, (startIdx + howMany) * 3),
+          3
+        )
+      );
+      geometry.setAttribute(
+        'aDriftParams',
+        new THREE.InstancedBufferAttribute(
+          driftParams.slice(startIdx * 3, (startIdx + howMany) * 3),
+          3
+        )
+      );
+      geometry.setAttribute(
+        'aRotationAxis1',
+        new THREE.InstancedBufferAttribute(
+          rotationAxis1.slice(startIdx * 3, (startIdx + howMany) * 3),
+          3
+        )
+      );
+      geometry.setAttribute(
+        'aRotationAxis2',
+        new THREE.InstancedBufferAttribute(
+          rotationAxis2.slice(startIdx * 3, (startIdx + howMany) * 3),
+          3
+        )
+      );
+      geometry.setAttribute(
+        'aRotationSpeeds',
+        new THREE.InstancedBufferAttribute(
+          rotationSpeeds.slice(startIdx * 2, (startIdx + howMany) * 2),
+          2
+        )
+      );
+      geometry.setAttribute(
+        'aWobbleParams',
+        new THREE.InstancedBufferAttribute(
+          wobbleParams.slice(startIdx * 3, (startIdx + howMany) * 3),
+          3
+        )
+      );
+      geometry.setAttribute(
+        'aScale',
+        new THREE.InstancedBufferAttribute(
+          scales.slice(startIdx, startIdx + howMany),
+          1
+        )
+      );
+    };
+
+    addInstanceAttributes(geometry1, 0, halfCount);
+    addInstanceAttributes(geometry2, halfCount, count - halfCount);
+
+    this.asteroidMaterial1 = this.createAsteroidMaterial(
+      this.asteroidColors.type1
+    );
+    this.asteroidMaterial2 = this.createAsteroidMaterial(
+      this.asteroidColors.type2
+    );
+
+    this.asteroidMesh1 = new THREE.InstancedMesh(
+      geometry1,
+      this.asteroidMaterial1,
+      halfCount
+    );
+    this.asteroidMesh2 = new THREE.InstancedMesh(
+      geometry2,
+      this.asteroidMaterial2,
+      count - halfCount
+    );
+
+    this.scene.add(this.asteroidMesh1);
+    this.scene.add(this.asteroidMesh2);
+  }
+
+  updateAsteroidUniforms() {
+    if (this.asteroidMaterial1) {
+      const m1 = this.asteroidMaterial1.uniforms;
+      m1.uOrbitSpeed.value = this.asteroidParams.orbitSpeed;
+      m1.uRotationSpeed.value = this.asteroidParams.rotationSpeed;
+      m1.uAmbient.value = this.asteroidUniformDefaults.uAmbient;
+      m1.uDiffuseStrength.value = this.asteroidUniformDefaults.uDiffuseStrength;
+      m1.uEnvMapIntensity.value = this.asteroidUniformDefaults.uEnvMapIntensity;
+      m1.uEnvLightStrength.value =
+        this.asteroidUniformDefaults.uEnvLightStrength;
+      m1.uRoughness.value = this.asteroidUniformDefaults.uRoughness;
+      m1.uReflectionStrength.value =
+        this.asteroidUniformDefaults.uReflectionStrength;
+      m1.uRimStrength.value = this.asteroidUniformDefaults.uRimStrength;
+      m1.uRimPower.value = this.asteroidUniformDefaults.uRimPower;
+      m1.uVariationScale.value = this.asteroidUniformDefaults.uVariationScale;
+      m1.uVariationStrength.value =
+        this.asteroidUniformDefaults.uVariationStrength;
+      m1.uLightPosition.value.copy(this.asteroidUniformDefaults.uLightPosition);
+    }
+    if (this.asteroidMaterial2) {
+      const m2 = this.asteroidMaterial2.uniforms;
+      m2.uOrbitSpeed.value = this.asteroidParams.orbitSpeed;
+      m2.uRotationSpeed.value = this.asteroidParams.rotationSpeed;
+      m2.uAmbient.value = this.asteroidUniformDefaults.uAmbient;
+      m2.uDiffuseStrength.value = this.asteroidUniformDefaults.uDiffuseStrength;
+      m2.uEnvMapIntensity.value = this.asteroidUniformDefaults.uEnvMapIntensity;
+      m2.uEnvLightStrength.value =
+        this.asteroidUniformDefaults.uEnvLightStrength;
+      m2.uRoughness.value = this.asteroidUniformDefaults.uRoughness;
+      m2.uReflectionStrength.value =
+        this.asteroidUniformDefaults.uReflectionStrength;
+      m2.uRimStrength.value = this.asteroidUniformDefaults.uRimStrength;
+      m2.uRimPower.value = this.asteroidUniformDefaults.uRimPower;
+      m2.uVariationScale.value = this.asteroidUniformDefaults.uVariationScale;
+      m2.uVariationStrength.value =
+        this.asteroidUniformDefaults.uVariationStrength;
+      m2.uLightPosition.value.copy(this.asteroidUniformDefaults.uLightPosition);
+    }
+  }
+
+  updateAsteroids(deltaTime) {
+    if (!this.asteroidMaterial1 || !this.asteroidMaterial2) return;
+
+    const elapsedTime = this.clock.getElapsedTime();
+
+    this.asteroidMaterial1.uniforms.uTime.value = elapsedTime;
+    this.asteroidMaterial2.uniforms.uTime.value = elapsedTime;
+
+    this.asteroidMesh1.rotation.y = elapsedTime * 0.02;
+    this.asteroidMesh2.rotation.y = elapsedTime * 0.01;
+
+    this.updateAsteroidUniforms();
+  }
+
+  rebuildAsteroids() {
+    if (!this.asteroidModel1 || !this.asteroidModel2) return;
+    this.createAsteroidInstances();
+  }
+
+  initLights() {
+    this.ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+    this.scene.add(this.ambientLight);
+
+    this.directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    this.directionalLight.position.set(10, 10, 10);
+    this.directionalLight.castShadow = true;
+    this.scene.add(this.directionalLight);
+
+    this.pointLight = new THREE.PointLight(0x4488ff, 2, 50);
+    this.pointLight.position.set(0, 5, 0);
+    this.scene.add(this.pointLight);
+
+    this.hemisphereLight = new THREE.HemisphereLight(0x8899ff, 0x332211, 0.5);
+    this.scene.add(this.hemisphereLight);
+  }
+
+  initCubeMap() {
+    const cubeTextureLoader = new THREE.CubeTextureLoader();
+
+    this.environmentMap = cubeTextureLoader.load(
+      [
+        '/assets/environmentMaps/2/px.png',
+        '/assets/environmentMaps/2/nx.png',
+        '/assets/environmentMaps/2/py.png',
+        '/assets/environmentMaps/2/ny.png',
+        '/assets/environmentMaps/2/pz.png',
+        '/assets/environmentMaps/2/nz.png',
+      ],
+      () => {
+        if (this.asteroidMaterial1) {
+          this.asteroidMaterial1.uniforms.uEnvironmentMap.value =
+            this.environmentMap;
+          this.asteroidMaterial1.needsUpdate = true;
+        }
+        if (this.asteroidMaterial2) {
+          this.asteroidMaterial2.uniforms.uEnvironmentMap.value =
+            this.environmentMap;
+          this.asteroidMaterial2.needsUpdate = true;
+        }
+      }
+    );
+
+    this.scene.environment = this.environmentMap;
   }
 
   initSpaceSphere() {
@@ -736,6 +1135,126 @@ class SpaceRenderer {
       });
     mouseFolder.close();
 
+    const asteroidsFolder = this.gui.addFolder('Asteroids');
+
+    const distributionFolder = asteroidsFolder.addFolder('Distribution');
+    distributionFolder
+      .add(this.asteroidParams, 'count', 1, 1000, 1)
+      .name('Count')
+      .onChange(() => this.rebuildAsteroids());
+    distributionFolder
+      .add(this.asteroidParams, 'minRadius', 1, 200, 1)
+      .name('Min Radius')
+      .onChange(() => this.rebuildAsteroids());
+    distributionFolder
+      .add(this.asteroidParams, 'maxRadius', 1, 400, 1)
+      .name('Max Radius')
+      .onChange(() => this.rebuildAsteroids());
+    distributionFolder
+      .add(this.asteroidParams, 'verticalSpread', 0, 100, 1)
+      .name('Vertical Spread')
+      .onChange(() => this.rebuildAsteroids());
+    distributionFolder
+      .add(this.asteroidParams, 'asteroidSizeFactor', 0.1, 2.0, 0.01)
+      .name('Size factor')
+      .onChange(() => this.rebuildAsteroids());
+    distributionFolder.close();
+
+    const motionFolder = asteroidsFolder.addFolder('Motion');
+    motionFolder
+      .add(this.asteroidParams, 'orbitSpeed', 0, 1, 0.001)
+      .name('Orbit Speed');
+    motionFolder
+      .add(this.asteroidParams, 'rotationSpeed', 0, 5, 0.01)
+      .name('Rotation Speed');
+    motionFolder.close();
+
+    const colorFolder = asteroidsFolder.addFolder('Colors');
+    colorFolder
+      .addColor(this.asteroidColors, 'type1')
+      .name('Type 1 Color')
+      .onChange((v) => {
+        if (this.asteroidMaterial1) {
+          this.asteroidMaterial1.uniforms.uBaseColor.value.set(v);
+        }
+      });
+    colorFolder
+      .addColor(this.asteroidColors, 'type2')
+      .name('Type 2 Color')
+      .onChange((v) => {
+        if (this.asteroidMaterial2) {
+          this.asteroidMaterial2.uniforms.uBaseColor.value.set(v);
+        }
+      });
+    colorFolder.close();
+
+    const lightingFolder = asteroidsFolder.addFolder('Lighting & Surface');
+
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uAmbient', 0, 1, 0.01)
+      .name('Ambient')
+      .onChange(() => this.updateAsteroidUniforms());
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uDiffuseStrength', 0, 2, 0.01)
+      .name('Diffuse Strength')
+      .onChange(() => this.updateAsteroidUniforms());
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uEnvMapIntensity', 0, 3, 0.01)
+      .name('Env Map Intensity')
+      .onChange(() => this.updateAsteroidUniforms());
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uEnvLightStrength', 0, 1, 0.01)
+      .name('Env Light Strength')
+      .onChange(() => this.updateAsteroidUniforms());
+
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uRoughness', 0, 1, 0.01)
+      .name('Roughness')
+      .onChange(() => this.updateAsteroidUniforms());
+
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uReflectionStrength', 0, 1, 0.01)
+      .name('Reflection Strength')
+      .onChange(() => this.updateAsteroidUniforms());
+
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uRimStrength', 0, 1, 0.01)
+      .name('Rim Strength')
+      .onChange(() => this.updateAsteroidUniforms());
+
+    lightingFolder
+      .add(this.asteroidUniformDefaults, 'uRimPower', 0, 10, 0.1)
+      .name('Rim Power')
+      .onChange(() => this.updateAsteroidUniforms());
+
+    const lightPosFolder = lightingFolder.addFolder('Light Position');
+    lightPosFolder
+      .add(this.asteroidUniformDefaults.uLightPosition, 'x', -100, 100, 0.5)
+      .name('X')
+      .onChange(() => this.updateAsteroidUniforms());
+    lightPosFolder
+      .add(this.asteroidUniformDefaults.uLightPosition, 'y', -100, 100, 0.5)
+      .name('Y')
+      .onChange(() => this.updateAsteroidUniforms());
+    lightPosFolder
+      .add(this.asteroidUniformDefaults.uLightPosition, 'z', -100, 100, 0.5)
+      .name('Z')
+      .onChange(() => this.updateAsteroidUniforms());
+    lightPosFolder.close();
+
+    const surfaceFolder = asteroidsFolder.addFolder('Surface Variation');
+    surfaceFolder
+      .add(this.asteroidUniformDefaults, 'uVariationScale', 1, 50, 1)
+      .name('Variation Scale')
+      .onChange(() => this.updateAsteroidUniforms());
+    surfaceFolder
+      .add(this.asteroidUniformDefaults, 'uVariationStrength', 0, 1, 0.01)
+      .name('Variation Strength')
+      .onChange(() => this.updateAsteroidUniforms());
+    surfaceFolder.close();
+
+    asteroidsFolder.close();
+
     const spaceFolder = this.gui.addFolder('Space Sphere');
 
     const gradientFolder = spaceFolder.addFolder('Gradient Color Stops');
@@ -869,7 +1388,7 @@ class SpaceRenderer {
       0.1,
       1000
     );
-    this.camera.position.set(-26.7, 2.95, 10.2);
+    this.camera.position.set(-26.7, 2.95, 13.2);
     this.camera.lookAt(0, 2.5, 0);
     this.scene.add(this.camera);
   }
@@ -895,12 +1414,13 @@ class SpaceRenderer {
 
   initControls() {
     this.controls = new OrbitControls(this.camera, this.canvas);
+    this.controls.target.set(0, 2.5, 0);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
+    this.controls.enableRotate = false;
     this.controls.dampingFactor = 0.05;
-    this.controls.minDistance = 5;
-    this.controls.maxDistance = 300;
-    this.controls.target.set(0, 2.5, 0);
+    this.controls.minDistance = 1;
+    this.controls.maxDistance = 40;
     this.controls.update();
   }
 
@@ -967,6 +1487,8 @@ class SpaceRenderer {
 
   animate() {
     const elapsedTime = this.clock.getElapsedTime();
+    const deltaTime = this.clock.getDelta();
+
     this.nebulaMaterial.uniforms.uTime.value = elapsedTime;
 
     this.starsMaterial.uniforms.uTime.value = elapsedTime;
@@ -989,6 +1511,8 @@ class SpaceRenderer {
         this.nebulaShaderParams.rotationSpeed
       );
     }
+
+    this.updateAsteroids(deltaTime);
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
