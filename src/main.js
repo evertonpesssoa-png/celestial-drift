@@ -3,13 +3,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import GUI from 'lil-gui';
 import Stats from 'three/examples/jsm/libs/stats.module.js';
+import { lerp } from './utils/helpers';
 import nebulaVertexShader from './shaders/nebula/vertex.glsl';
 import nebulaFragmentShader from './shaders/nebula/fragment.glsl';
 import starsVertexShader from './shaders/stars/vertex.glsl';
 import starsFragmentShader from './shaders/stars/fragment.glsl';
 import ambientStarsVertexShader from './shaders/ambientStars/vertex.glsl';
 import ambientStarsFragmentShader from './shaders/ambientStars/fragment.glsl';
-import { lerp } from './utils/helpers';
+import spaceVertexShader from './shaders/Space/vertex.glsl';
+import spaceFragmentShader from './shaders/Space/fragment.glsl';
 
 class SpaceRenderer {
   constructor() {
@@ -72,9 +74,28 @@ class SpaceRenderer {
       lerpFactor: 0.1,
     };
 
+    this.spaceSphereParams = {
+      stop0Color: '#02272c',
+      stop0Pos: 0.0,
+      stop1Color: '#180d01',
+      stop1Pos: 0.35,
+      stop2Color: '#021a2c',
+      stop2Pos: 0.65,
+      stop3Color: '#0f0a00',
+      stop3Pos: 0.71,
+      uScale: 1.5,
+      uDensity: 1.11,
+      uOpacity: 0.9,
+      uNoiseScale: 2.87,
+      uNoiseStrength: 1.05,
+      uEdgeSoftness: 0.5,
+      uGlowIntensity: 0.5,
+    };
+
     this.initNebula();
     this.initStars();
     this.initAmbientStars();
+    this.initSpaceSphere();
     this.initCamera();
     this.initRenderer();
     this.initRayCaster();
@@ -255,7 +276,7 @@ class SpaceRenderer {
       blending: THREE.AdditiveBlending,
     });
 
-    let starsCount = 10000;
+    let starsCount = 8000;
     let minRadius = 6;
     let maxRadius = 17;
 
@@ -281,7 +302,7 @@ class SpaceRenderer {
       let normalizedDist =
         (distFromCenter - minRadius) / (maxRadius - minRadius);
 
-      let curveDepth = 3.0;
+      let curveDepth = 2.7;
       let curvePower = 8.0;
       let y =
         -Math.pow(normalizedDist, curvePower) * curveDepth +
@@ -328,7 +349,7 @@ class SpaceRenderer {
     });
 
     let ambientStarsCount = 2500;
-    let minRadius = 20;
+    let minRadius = 2;
     let maxRadius = 100;
 
     this.ambientStarsGeometry = new THREE.PlaneGeometry(1, 1);
@@ -365,6 +386,75 @@ class SpaceRenderer {
     );
     this.ambientStars.renderOrder = -1;
     this.scene.add(this.ambientStars);
+  }
+
+  initSpaceSphere() {
+    this.gcanvas = document.createElement('canvas');
+    this.gcanvas.width = 256;
+    this.gcanvas.height = 2;
+    this.gctx = this.gcanvas.getContext('2d');
+
+    this.updateSpaceGradient();
+
+    this.gradientTex = new THREE.CanvasTexture(this.gcanvas);
+    this.gradientTex.minFilter = THREE.LinearFilter;
+    this.gradientTex.magFilter = THREE.LinearFilter;
+    this.gradientTex.wrapS = THREE.RepeatWrapping;
+    this.gradientTex.wrapT = THREE.RepeatWrapping;
+    this.gradientTex.needsUpdate = true;
+
+    this.sphereMaterial = new THREE.ShaderMaterial({
+      vertexShader: spaceVertexShader,
+      fragmentShader: spaceFragmentShader,
+      uniforms: {
+        tScene: { value: null },
+        uTime: { value: 0.0 },
+        uScale: { value: this.spaceSphereParams.uScale },
+        uDensity: { value: this.spaceSphereParams.uDensity },
+        uOpacity: { value: this.spaceSphereParams.uOpacity },
+        uGradient: { value: this.gradientTex },
+        uResolution: {
+          value: new THREE.Vector2(this.sizes.width, this.sizes.height),
+        },
+        uNoiseScale: { value: this.spaceSphereParams.uNoiseScale },
+        uNoiseStrength: { value: this.spaceSphereParams.uNoiseStrength },
+        uEdgeSoftness: { value: this.spaceSphereParams.uEdgeSoftness },
+        uGlowIntensity: { value: this.spaceSphereParams.uGlowIntensity },
+      },
+      side: THREE.BackSide,
+    });
+
+    this.sphereGeo = new THREE.SphereGeometry(500, 16, 16);
+    this.spaceSphere = new THREE.Mesh(this.sphereGeo, this.sphereMaterial);
+    this.spaceSphere.position.set(0, 0, 0);
+    this.scene.add(this.spaceSphere);
+  }
+
+  updateSpaceGradient() {
+    if (!this.gctx) return;
+    const w = this.gcanvas.width;
+    const h = this.gcanvas.height;
+    const grad = this.gctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(
+      this.spaceSphereParams.stop0Pos,
+      this.spaceSphereParams.stop0Color
+    );
+    grad.addColorStop(
+      this.spaceSphereParams.stop1Pos,
+      this.spaceSphereParams.stop1Color
+    );
+    grad.addColorStop(
+      this.spaceSphereParams.stop2Pos,
+      this.spaceSphereParams.stop2Color
+    );
+    grad.addColorStop(
+      this.spaceSphereParams.stop3Pos,
+      this.spaceSphereParams.stop3Color
+    );
+    this.gctx.clearRect(0, 0, w, h);
+    this.gctx.fillStyle = grad;
+    this.gctx.fillRect(0, 0, w, h);
+    if (this.gradientTex) this.gradientTex.needsUpdate = true;
   }
 
   initGUI() {
@@ -646,6 +736,112 @@ class SpaceRenderer {
       });
     mouseFolder.close();
 
+    const spaceFolder = this.gui.addFolder('Space Sphere');
+
+    const gradientFolder = spaceFolder.addFolder('Gradient Color Stops');
+    gradientFolder
+      .addColor(this.spaceSphereParams, 'stop0Color')
+      .name('Stop 0 Color')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+    gradientFolder
+      .add(this.spaceSphereParams, 'stop0Pos', 0, 1, 0.01)
+      .name('Stop 0 Pos')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+    gradientFolder
+      .addColor(this.spaceSphereParams, 'stop1Color')
+      .name('Stop 1 Color')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+    gradientFolder
+      .add(this.spaceSphereParams, 'stop1Pos', 0, 1, 0.01)
+      .name('Stop 1 Pos')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+    gradientFolder
+      .addColor(this.spaceSphereParams, 'stop2Color')
+      .name('Stop 2 Color')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+    gradientFolder
+      .add(this.spaceSphereParams, 'stop2Pos', 0, 1, 0.01)
+      .name('Stop 2 Pos')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+    gradientFolder
+      .addColor(this.spaceSphereParams, 'stop3Color')
+      .name('Stop 3 Color')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+    gradientFolder
+      .add(this.spaceSphereParams, 'stop3Pos', 0, 1, 0.01)
+      .name('Stop 3 Pos')
+      .onChange(() => {
+        this.updateSpaceGradient();
+      });
+
+    const sphereUniformsFolder = spaceFolder.addFolder('Uniforms');
+    sphereUniformsFolder
+      .add(this.spaceSphereParams, 'uScale', 0.1, 10, 0.01)
+      .name('Scale')
+      .onChange((v) => {
+        if (this.sphereMaterial && this.sphereMaterial.uniforms.uScale)
+          this.sphereMaterial.uniforms.uScale.value = v;
+      });
+    sphereUniformsFolder
+      .add(this.spaceSphereParams, 'uDensity', 0, 2, 0.01)
+      .name('Density')
+      .onChange((v) => {
+        if (this.sphereMaterial && this.sphereMaterial.uniforms.uDensity)
+          this.sphereMaterial.uniforms.uDensity.value = v;
+      });
+    sphereUniformsFolder
+      .add(this.spaceSphereParams, 'uOpacity', 0, 1, 0.01)
+      .name('Opacity')
+      .onChange((v) => {
+        if (this.sphereMaterial && this.sphereMaterial.uniforms.uOpacity)
+          this.sphereMaterial.uniforms.uOpacity.value = v;
+      });
+
+    sphereUniformsFolder
+      .add(this.spaceSphereParams, 'uNoiseScale', 0.1, 10, 0.01)
+      .name('Noise Scale')
+      .onChange((v) => {
+        if (this.sphereMaterial && this.sphereMaterial.uniforms.uNoiseScale)
+          this.sphereMaterial.uniforms.uNoiseScale.value = v;
+      });
+    sphereUniformsFolder
+      .add(this.spaceSphereParams, 'uNoiseStrength', 0, 5, 0.01)
+      .name('Noise Strength')
+      .onChange((v) => {
+        if (this.sphereMaterial && this.sphereMaterial.uniforms.uNoiseStrength)
+          this.sphereMaterial.uniforms.uNoiseStrength.value = v;
+      });
+
+    sphereUniformsFolder
+      .add(this.spaceSphereParams, 'uEdgeSoftness', 0, 2, 0.01)
+      .name('Edge Softness')
+      .onChange((v) => {
+        if (this.sphereMaterial && this.sphereMaterial.uniforms.uEdgeSoftness)
+          this.sphereMaterial.uniforms.uEdgeSoftness.value = v;
+      });
+
+    sphereUniformsFolder
+      .add(this.spaceSphereParams, 'uGlowIntensity', 0, 5, 0.01)
+      .name('Glow Intensity')
+      .onChange((v) => {
+        if (this.sphereMaterial && this.sphereMaterial.uniforms.uGlowIntensity)
+          this.sphereMaterial.uniforms.uGlowIntensity.value = v;
+      });
+
     nebulaFolder.close();
     transformFolder.close();
     scaleFolder.close();
@@ -662,6 +858,8 @@ class SpaceRenderer {
     falloffFolder.close();
     edgeFolder.close();
     animationFolder.close();
+    gradientFolder.close();
+    sphereUniformsFolder.close();
   }
 
   initCamera() {
@@ -671,7 +869,7 @@ class SpaceRenderer {
       0.1,
       1000
     );
-    this.camera.position.set(-24.9, 1.6, 8.5);
+    this.camera.position.set(-26.7, 2.95, 10.2);
     this.camera.lookAt(0, 2.5, 0);
     this.scene.add(this.camera);
   }
@@ -685,7 +883,7 @@ class SpaceRenderer {
     });
     this.renderer.setSize(this.sizes.width, this.sizes.height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.scene.background = new THREE.Color(0x000000);
+    this.scene.background = null;
   }
 
   initRayCaster() {
@@ -759,6 +957,12 @@ class SpaceRenderer {
       this.sizes.width,
       this.sizes.height
     );
+    if (this.skyMaterial && this.skyMaterial.uniforms.uResolution) {
+      this.skyMaterial.uniforms.uResolution.value.set(
+        this.sizes.width,
+        this.sizes.height
+      );
+    }
   }
 
   animate() {
@@ -775,6 +979,8 @@ class SpaceRenderer {
 
     this.ambientStarsMaterial.uniforms.uTime.value = elapsedTime;
 
+    this.sphereMaterial.uniforms.uTime.value = elapsedTime;
+
     if (this.nebulaMesh) {
       const localY = new THREE.Vector3(0, -1.0, 0);
       localY.applyQuaternion(this.nebulaMesh.quaternion);
@@ -787,6 +993,7 @@ class SpaceRenderer {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
     this.statsNative.update();
+
     window.requestAnimationFrame(() => this.animate());
   }
 

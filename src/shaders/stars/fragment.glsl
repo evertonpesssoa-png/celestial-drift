@@ -4,7 +4,6 @@ uniform float uTime;
 uniform sampler2D uTexture;
 
 varying vec2 vUv;
-varying float vParticleId;
 varying float vColorMix;
 
 void main() {

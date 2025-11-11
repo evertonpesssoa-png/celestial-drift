@@ -6,7 +6,6 @@ uniform vec3 uMouse;
 
 varying vec2 vUv;
 varying vec3 vInstancePos;
-varying float vParticleId;
 varying float vColorMix;
 
 vec3 mod289(vec3 x)
@@ -134,10 +133,10 @@ void main() {
 
     vec3 particlePosition = (modelMatrix * vec4(worldPosition + offset, 1.0)).xyz;
 
-    float distanceToMouse = pow(1.0 - clamp(length(particlePosition.xz - uMouse.xz) - 1.25, 0.0, 0.5), 16.0);
+    float distanceToMouse = pow(1.0 - clamp(length(particlePosition.xz - uMouse.xz) - 1.50, 0.0, 0.5), 16.0);
     vec3 dir = particlePosition - uMouse;
 
-    particlePosition = mix(particlePosition, uMouse + normalize(dir) * 1.25, distanceToMouse);
+    particlePosition = mix(particlePosition, uMouse + normalize(dir) * 1.0, distanceToMouse);
 
     vec4 viewPosition = viewMatrix * vec4(particlePosition, 1.0);
     viewPosition.xyz += position * (0.2 + 1.3 * particleSize);
@@ -146,6 +145,5 @@ void main() {
 
     vUv = position.xy + vec2(0.5);
     vInstancePos = pos;
-    vParticleId = pos.x + pos.y * 100.0 + pos.z * 10000.0;
     vColorMix = colorMix;
 }

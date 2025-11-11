@@ -12,8 +12,8 @@ void main() {
 
     float colorMix = vColorMix;
 
-    vec3 color1 = vec3(0.43, 0.4, 0.35);
-    vec3 color2 = vec3(0.58, 0.54, 0.43);
+    vec3 color1 = vec3(0.78);
+    vec3 color2 = vec3(0.59, 0.53, 0.45);
 
     vec3 starColor = mix(color1, color2, colorMix);
 

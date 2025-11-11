@@ -154,21 +154,21 @@ vec3 rotateAroundAxis(vec3 v, vec3 axis, float angle) {
 void main() {
     float colorMix = cnoise(pos * 0.3) * 0.5 + 0.5;
 
-    float uSizeAttenRef = 6.0;
-    float uSizeAttenMin = 0.15;
-    float uSizeAttenMax = 0.75;
+    float uSizeAttenRef = 27.0;
+    float uSizeAttenMin = 0.4;
+    float uSizeAttenMax = 0.7;
 
     float phase = hash1(pos) * 6.28318530718;
     float baseSize = (cnoise(pos * 0.45) * 0.5 + 0.5);
-    float particleSize = baseSize * 2.0;
+    float particleSize = baseSize * 1.1;
 
     vec3 rotatedBase = rotation3dY(uTime * 0.02) * pos;
 
-    float flowSpeed = 0.35;
+    float flowSpeed = 0.05;
     vec3 flowSamplePoint = rotatedBase + vec3(uTime * flowSpeed);
     vec3 localFlow = curlNoise(flowSamplePoint);
 
-    float flowAmplitude = 0.45 * (0.5 + 0.5 * baseSize);
+    float flowAmplitude = 0.15 * (0.5 + 0.5 * baseSize);
     vec3 advectedCenter = rotatedBase + localFlow * flowAmplitude;
 
     float orbitRadius = 0.06 + 0.26 * baseSize;
