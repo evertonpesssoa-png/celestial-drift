@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import GUI from 'lil-gui';
 import Stats from 'three/examples/jsm/libs/stats.module.js';
 import { lerp } from './utils/helpers';
@@ -76,14 +77,37 @@ class SpaceRenderer {
       lerpFactor: 0.1,
     };
 
+    this.parallaxParams = {
+      enabled: true,
+      strength: 1.25,
+      smoothing: 0.05,
+    };
+
+    this.mouse = {
+      x: 0,
+      y: 0,
+    };
+
+    this.targetCameraOffset = {
+      x: 0,
+      y: 0,
+    };
+
+    this.currentCameraOffset = {
+      x: 0,
+      y: 0,
+    };
+
+    this.initialCameraPosition = null;
+
     this.spaceSphereParams = {
       stop0Color: '#02272c',
       stop0Pos: 0.0,
       stop1Color: '#180d01',
       stop1Pos: 0.35,
-      stop2Color: '#021422',
+      stop2Color: '#001d33',
       stop2Pos: 0.65,
-      stop3Color: '#140e00',
+      stop3Color: '#120d02',
       stop3Pos: 0.71,
       uScale: 1.5,
       uDensity: 1.11,
@@ -95,13 +119,13 @@ class SpaceRenderer {
     };
 
     this.asteroidParams = {
-      count: 30,
-      minRadius: 1,
+      count: 70,
+      minRadius: 5,
       maxRadius: 20,
       orbitSpeed: 0.06,
       rotationSpeed: 1.1,
       verticalSpread: 15.0,
-      asteroidSizeFactor: 0.55,
+      asteroidSizeFactor: 0.1,
     };
 
     this.asteroidUniformDefaults = {
@@ -111,7 +135,7 @@ class SpaceRenderer {
       uEnvLightStrength: 0.15,
       uRoughness: 0.95,
       uReflectionStrength: 0.02,
-      uRimStrength: 0.83,
+      uRimStrength: 0.2,
       uRimPower: 4.0,
       uVariationScale: 10.0,
       uVariationStrength: 0.1,
@@ -121,8 +145,8 @@ class SpaceRenderer {
     };
 
     this.asteroidColors = {
-      type1: '#919191',
-      type2: '#808080',
+      type1: '#949494',
+      type2: '#9e9e9e',
     };
 
     this.asteroidModel1 = null;
@@ -433,7 +457,10 @@ class SpaceRenderer {
   }
 
   initAsteroids() {
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('/draco/');
     const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
 
     gltfLoader.load('/assets/models/asteroid_01.glb', (gltf) => {
       let mesh = null;
@@ -544,7 +571,10 @@ class SpaceRenderer {
 
     for (let i = 0; i < count; i++) {
       const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
+
+      const randomValue = Math.pow(Math.random(), 0.4);
+      const phi = (Math.PI / 2) * (1 - 0.3 * 0.8);
+
       const radius = lerp(
         this.asteroidParams.minRadius,
         this.asteroidParams.maxRadius,
@@ -675,6 +705,17 @@ class SpaceRenderer {
       geometry2,
       this.asteroidMaterial2,
       count - halfCount
+    );
+
+    this.asteroidMesh1.rotation.set(
+      this.nebulaTransformParams.rotationX,
+      this.nebulaTransformParams.rotationY,
+      this.nebulaTransformParams.rotationZ
+    );
+    this.asteroidMesh2.rotation.set(
+      this.nebulaTransformParams.rotationX,
+      this.nebulaTransformParams.rotationY,
+      this.nebulaTransformParams.rotationZ
     );
 
     this.scene.add(this.asteroidMesh1);
@@ -1133,6 +1174,13 @@ class SpaceRenderer {
       .onChange((v) => {
         this.mouseSmoothingParams.lerpFactor = v;
       });
+    mouseFolder.add(this.parallaxParams, 'enabled').name('Enable Parallax');
+    mouseFolder
+      .add(this.parallaxParams, 'strength', 0, 5, 0.1)
+      .name('Strength');
+    mouseFolder
+      .add(this.parallaxParams, 'smoothing', 0.01, 0.2, 0.01)
+      .name('Smoothing');
     mouseFolder.close();
 
     const asteroidsFolder = this.gui.addFolder('Asteroids');
@@ -1391,6 +1439,8 @@ class SpaceRenderer {
     this.camera.position.set(-26.7, 2.95, 13.2);
     this.camera.lookAt(0, 2.5, 0);
     this.scene.add(this.camera);
+
+    this.initialCameraPosition = this.camera.position.clone();
   }
 
   initRenderer() {
@@ -1426,7 +1476,22 @@ class SpaceRenderer {
 
   initEventListeners() {
     window.addEventListener('resize', () => this.handleResize());
+    window.addEventListener('mousemove', (e) => this.handleMouseMove(e));
     this.rayCasterEvent();
+  }
+
+  handleMouseMove(event) {
+    this.mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+    this.mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+    if (this.parallaxParams.enabled) {
+      this.targetCameraOffset.x =
+        this.mouse.x * this.parallaxParams.strength * 0.5;
+      this.targetCameraOffset.y = -this.mouse.y * this.parallaxParams.strength;
+    } else {
+      this.targetCameraOffset.x = 0;
+      this.targetCameraOffset.y = 0;
+    }
   }
 
   rayCasterEvent() {
@@ -1513,6 +1578,26 @@ class SpaceRenderer {
     }
 
     this.updateAsteroids(deltaTime);
+
+    if (this.parallaxParams.enabled && this.initialCameraPosition) {
+      const parallaxX = this.mouse.x * this.parallaxParams.strength;
+      const parallaxY = -this.mouse.y * this.parallaxParams.strength;
+
+      const cameraRight = new THREE.Vector3();
+      const cameraUp = new THREE.Vector3();
+      this.camera.matrix.extractBasis(
+        cameraRight,
+        cameraUp,
+        new THREE.Vector3()
+      );
+
+      const targetPosition = new THREE.Vector3();
+      targetPosition.copy(this.initialCameraPosition);
+      targetPosition.addScaledVector(cameraRight, parallaxX);
+      targetPosition.addScaledVector(cameraUp, parallaxY);
+
+      this.camera.position.lerp(targetPosition, 0.05);
+    }
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
