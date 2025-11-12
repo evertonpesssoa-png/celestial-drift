@@ -2,6 +2,8 @@
 
 An attempt to create 3d galaxy 🪐
 
+<img src="./PREVIEW.png" alt="preview" width="100%">
+
 ## Development
 
 ```bash
