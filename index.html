@@ -79,19 +79,22 @@
       .loader-circle-1 {
         width: 280px;
         height: 280px;
-        animation: pulse-ring 2s ease-in-out infinite, color-shift-1 12s ease-in-out infinite;
+        animation: pulse-ring 2s ease-in-out infinite,
+          color-shift-1 12s ease-in-out infinite;
       }
 
       .loader-circle-2 {
         width: 260px;
         height: 260px;
-        animation: pulse-ring 2s ease-in-out infinite 0.3s, color-shift-2 12s ease-in-out infinite;
+        animation: pulse-ring 2s ease-in-out infinite 0.3s,
+          color-shift-2 12s ease-in-out infinite;
       }
 
       .loader-circle-3 {
         width: 240px;
         height: 240px;
-        animation: pulse-ring 2s ease-in-out infinite 0.6s, color-shift-3 12s ease-in-out infinite;
+        animation: pulse-ring 2s ease-in-out infinite 0.6s,
+          color-shift-3 12s ease-in-out infinite;
       }
 
       .loader-button {
@@ -113,7 +116,6 @@
 
       .loader-button.loading {
         cursor: not-allowed;
-        /* opacity: 0.5; */
       }
 
       .loader-button:not(.loading):hover {
@@ -152,16 +154,20 @@
       }
 
       @keyframes color-shift-1 {
-        0%, 20% {
+        0%,
+        20% {
           border-color: rgba(255, 155, 68, 0.3);
         }
-        25%, 45% {
+        25%,
+        45% {
           border-color: rgba(255, 100, 150, 0.3);
         }
-        50%, 70% {
+        50%,
+        70% {
           border-color: rgba(169, 93, 255, 0.3);
         }
-        75%, 95% {
+        75%,
+        95% {
           border-color: rgba(100, 255, 250, 0.3);
         }
         100% {
@@ -170,16 +176,20 @@
       }
 
       @keyframes color-shift-2 {
-        0%, 20% {
+        0%,
+        20% {
           border-color: rgba(255, 155, 68, 0.25);
         }
-        25%, 45% {
+        25%,
+        45% {
           border-color: rgba(255, 74, 164, 0.25);
         }
-        50%, 70% {
+        50%,
+        70% {
           border-color: rgba(138, 75, 255, 0.25);
         }
-        75%, 95% {
+        75%,
+        95% {
           border-color: rgba(100, 255, 239, 0.25);
         }
         100% {
@@ -188,16 +198,20 @@
       }
 
       @keyframes color-shift-3 {
-        0%, 20% {
+        0%,
+        20% {
           border-color: rgba(255, 149, 68, 0.2);
         }
-        25%, 45% {
+        25%,
+        45% {
           border-color: rgba(255, 100, 162, 0.2);
         }
-        50%, 70% {
+        50%,
+        70% {
           border-color: rgba(168, 87, 254, 0.2);
         }
-        75%, 95% {
+        75%,
+        95% {
           border-color: rgba(138, 255, 249, 0.2);
         }
         100% {
@@ -206,19 +220,23 @@
       }
 
       @keyframes button-color-shift {
-        0%, 20% {
+        0%,
+        20% {
           border-color: #ff9544;
           box-shadow: 0 0 20px rgba(255, 149, 68, 0.3);
         }
-        25%, 45% {
+        25%,
+        45% {
           border-color: #ff6496;
           box-shadow: 0 0 20px rgba(255, 100, 150, 0.3);
         }
-        50%, 70% {
+        50%,
+        70% {
           border-color: #8a8fff;
           box-shadow: 0 0 20px rgba(138, 143, 255, 0.3);
         }
-        75%, 95% {
+        75%,
+        95% {
           border-color: #64ffc8;
           box-shadow: 0 0 20px rgba(100, 255, 200, 0.3);
         }
@@ -226,6 +244,19 @@
           border-color: #ff9544;
           box-shadow: 0 0 20px rgba(255, 149, 68, 0.3);
         }
+      }
+
+      .loader-progress {
+        position: absolute;
+        bottom: 40px;
+        left: 50%;
+        z-index: 999;
+        transform: translateX(-50%);
+        text-align: center;
+        color: rgba(211, 211, 211, 0.5);
+        font-family: 'Arial', sans-serif;
+        font-size: 14px;
+        letter-spacing: 2px;
       }
     </style>
     <title>celestial-drift</title>
@@ -241,6 +272,7 @@
             <div class="loader-text" id="loader-text">Loading</div>
           </div>
         </div>
+        <div class="loader-progress">0%</div>
       </div>
     </div>
     <div id="app"></div>

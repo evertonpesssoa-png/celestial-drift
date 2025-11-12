@@ -41,10 +41,14 @@ class SpaceRenderer {
     this.loaderDiv = document.getElementById('loader');
     this.loaderButton = document.getElementById('loader-button');
     this.loaderText = document.getElementById('loader-text');
+    this.loaderProgress = document.querySelector('.loader-progress');
     this.isLoaded = false;
 
     this.loadingManager.onStart = (url, itemsLoaded, itemsTotal) => {
       console.log(`Started loading: ${url}`);
+      if (this.loaderProgress) {
+        this.loaderProgress.textContent = '0%';
+      }
     };
 
     this.loadingManager.onProgress = (url, itemsLoaded, itemsTotal) => {
@@ -52,6 +56,10 @@ class SpaceRenderer {
       console.log(
         `Loading: ${itemsLoaded}/${itemsTotal} - ${Math.round(progress)}%`
       );
+      
+      if (this.loaderProgress) {
+        this.loaderProgress.textContent = `${Math.round(progress)}%`;
+      }
     };
 
     this.loadingManager.onLoad = () => {
@@ -59,6 +67,10 @@ class SpaceRenderer {
       this.isLoaded = true;
       this.loaderText.textContent = 'BEGIN';
       this.loaderButton.classList.remove('loading');
+      
+      if (this.loaderProgress) {
+        this.loaderProgress.textContent = '100%';
+      }
 
       this.loaderButton.addEventListener('click', () => {
         if (this.isLoaded) {
@@ -126,8 +138,8 @@ class SpaceRenderer {
     };
 
     this.parallaxParams = {
-      enabled: false,
-      strength: 1.25,
+      enabled: true,
+      strength: 2.25,
       smoothing: 0.05,
     };
 
@@ -147,15 +159,20 @@ class SpaceRenderer {
     };
 
     this.initialCameraPosition = null;
+    this.adjustedCameraPosition = null;
+
+    this.resizeTimeout = null;
+    this.idealRatio = 16 / 9;
+    this.ratioOverflow = 0;
 
     this.spaceSphereParams = {
       stop0Color: '#02272c',
       stop0Pos: 0.0,
-      stop1Color: '#180d01',
+      stop1Color: '#021022',
       stop1Pos: 0.35,
       stop2Color: '#001d33',
       stop2Pos: 0.65,
-      stop3Color: '#120d02',
+      stop3Color: '#011618',
       stop3Pos: 0.71,
       uScale: 1.5,
       uDensity: 1.11,
@@ -1783,6 +1800,7 @@ class SpaceRenderer {
     falloffFolder.close();
     edgeFolder.close();
     animationFolder.close();
+    spaceFolder.close();
     gradientFolder.close();
     sphereUniformsFolder.close();
   }
@@ -1799,6 +1817,7 @@ class SpaceRenderer {
     this.scene.add(this.camera);
 
     this.initialCameraPosition = this.camera.position.clone();
+    this.updateCameraForAspectRatio();
   }
 
   initRenderer() {
@@ -1825,15 +1844,15 @@ class SpaceRenderer {
     this.controls.target.set(0, 2.5, 0);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
-    // this.controls.enableRotate = false;
+    this.controls.enableRotate = false;
     this.controls.dampingFactor = 0.05;
     this.controls.minDistance = 1;
-    this.controls.maxDistance = 40;
+    this.controls.maxDistance = 100;
     this.controls.update();
   }
 
   initEventListeners() {
-    window.addEventListener('resize', () => this.handleResize());
+    window.addEventListener('resize', () => this.handleResizeThrottled());
     window.addEventListener('mousemove', (e) => this.handleMouseMove(e));
     this.rayCasterEvent();
   }
@@ -1889,6 +1908,33 @@ class SpaceRenderer {
     document.body.append(this.statsNative.dom);
   }
 
+  handleResizeThrottled() {
+    if (this.resizeTimeout) {
+      clearTimeout(this.resizeTimeout);
+    }
+
+    this.resizeTimeout = setTimeout(() => {
+      this.handleResize();
+    }, 150);
+  }
+
+  updateCameraForAspectRatio() {
+    const currentRatio = this.sizes.width / this.sizes.height;
+    this.ratioOverflow = Math.max(1, this.idealRatio / currentRatio) - 1;
+
+    const baseDistance = this.initialCameraPosition.length();
+    const additionalDistance = baseDistance * this.ratioOverflow * 0.5;
+    
+    const direction = this.initialCameraPosition.clone().normalize();
+    const newDistance = baseDistance + additionalDistance;
+    
+    this.adjustedCameraPosition = direction.multiplyScalar(newDistance);
+    
+    if (!this.parallaxParams.enabled) {
+      this.camera.position.copy(this.adjustedCameraPosition);
+    }
+  }
+
   handleResize() {
     this.sizes.width = window.innerWidth;
     this.sizes.height = window.innerHeight;
@@ -1906,6 +1952,8 @@ class SpaceRenderer {
         this.sizes.height
       );
     }
+
+    this.updateCameraForAspectRatio();
   }
 
   animate() {
@@ -1939,8 +1987,11 @@ class SpaceRenderer {
     this.updatePlanets(elapsedTime);
 
     if (this.parallaxParams.enabled && this.initialCameraPosition) {
-      const parallaxX = this.mouse.x * this.parallaxParams.strength;
-      const parallaxY = -this.mouse.y * this.parallaxParams.strength;
+      const parallaxMultiplier = 1 / (1 + this.ratioOverflow * 0.5);
+      const adjustedStrength = this.parallaxParams.strength * parallaxMultiplier;
+      
+      const parallaxX = this.mouse.x * adjustedStrength;
+      const parallaxY = -this.mouse.y * adjustedStrength;
 
       const cameraRight = new THREE.Vector3();
       const cameraUp = new THREE.Vector3();
@@ -1951,7 +2002,8 @@ class SpaceRenderer {
       );
 
       const targetPosition = new THREE.Vector3();
-      targetPosition.copy(this.initialCameraPosition);
+      const basePosition = this.adjustedCameraPosition || this.initialCameraPosition;
+      targetPosition.copy(basePosition);
       targetPosition.addScaledVector(cameraRight, parallaxX);
       targetPosition.addScaledVector(cameraUp, parallaxY);
 
