@@ -11,10 +11,17 @@ import starsVertexShader from './shaders/stars/vertex.glsl';
 import starsFragmentShader from './shaders/stars/fragment.glsl';
 import ambientStarsVertexShader from './shaders/ambientStars/vertex.glsl';
 import ambientStarsFragmentShader from './shaders/ambientStars/fragment.glsl';
-import spaceVertexShader from './shaders/Space/vertex.glsl';
-import spaceFragmentShader from './shaders/Space/fragment.glsl';
+import spaceVertexShader from './shaders/space/vertex.glsl';
+import spaceFragmentShader from './shaders/space/fragment.glsl';
 import asteroidsVertexShader from './shaders/asteroids/vertex.glsl';
 import asteroidsFragmentShader from './shaders/asteroids/fragment.glsl';
+import planetVertexShader from './shaders/planets/vertex.glsl';
+import planetFragmentShader from './shaders/planets/fragment.glsl';
+import jupiterFragmentShader from './shaders/planets/jupiterFragment.glsl';
+import marsFragmentShader from './shaders/planets/marsFragment.glsl';
+import neptuneFragmentShader from './shaders/planets/neptuneFragment.glsl';
+import saturnRingVertexShader from './shaders/planets/saturnRingVertex.glsl';
+import saturnRingFragmentShader from './shaders/planets/saturnRingFragment.glsl';
 
 class SpaceRenderer {
   constructor() {
@@ -119,7 +126,7 @@ class SpaceRenderer {
     };
 
     this.parallaxParams = {
-      enabled: true,
+      enabled: false,
       strength: 1.25,
       smoothing: 0.05,
     };
@@ -160,13 +167,13 @@ class SpaceRenderer {
     };
 
     this.asteroidParams = {
-      count: 70,
+      count: 50,
       minRadius: 5,
       maxRadius: 20,
       orbitSpeed: 0.06,
       rotationSpeed: 1.1,
       verticalSpread: 15.0,
-      asteroidSizeFactor: 0.1,
+      asteroidSizeFactor: 0.085,
     };
 
     this.asteroidUniformDefaults = {
@@ -186,8 +193,8 @@ class SpaceRenderer {
     };
 
     this.asteroidColors = {
-      type1: '#787878',
-      type2: '#808080',
+      type1: '#878787',
+      type2: '#6e6e6e',
     };
 
     this.asteroidModel1 = null;
@@ -197,11 +204,23 @@ class SpaceRenderer {
     this.asteroidMaterial1 = null;
     this.asteroidMaterial2 = null;
 
+    this.planets = [];
+    this.planetGroup = null;
+    this.planetParams = {
+      lightPosition: new THREE.Vector3(-2, 8, 8),
+      orbitRadius: 12,
+      startAngle: -2.9415,
+      verticalOffset: 6.0,
+      orbitTilt: 0.0,
+    };
+
     this.initNebula();
     this.initStars();
     this.initAmbientStars();
     this.initSpaceSphere();
     this.initAsteroids();
+    this.initPlanets();
+
     this.initLights();
     this.initCubeMap();
 
@@ -319,7 +338,7 @@ class SpaceRenderer {
       tex.minFilter = THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.generateMipmaps = false;
-      tex.encoding = THREE.LinearEncoding;
+      tex.colorSpace = THREE.LinearSRGBColorSpace;
       tex.needsUpdate = true;
       this.nebulaMaterial.uniforms.uNoiseTexture.value = tex;
       if (tex.image && tex.image.width && tex.image.height) {
@@ -386,7 +405,7 @@ class SpaceRenderer {
       blending: THREE.AdditiveBlending,
     });
 
-    let starsCount = 8000;
+    let starsCount = 10000;
     let minRadius = 6;
     let maxRadius = 17;
 
@@ -666,7 +685,7 @@ class SpaceRenderer {
       wobbleParams[i * 3 + 1] = 0.05 + Math.random() * 0.15;
       wobbleParams[i * 3 + 2] = Math.random() * Math.PI * 2;
 
-      scales[i] = 0.1 + this.asteroidParams.asteroidSizeFactor;
+      scales[i] = Math.max(0.1 + this.asteroidParams.asteroidSizeFactor, 0.175);
     }
 
     const addInstanceAttributes = (geometry, startIdx, howMany) => {
@@ -824,6 +843,236 @@ class SpaceRenderer {
     this.createAsteroidInstances();
   }
 
+  initPlanets() {
+    this.planetGroup = new THREE.Group();
+
+    this.planetGroup.rotation.set(
+      this.nebulaTransformParams.rotationX,
+      this.nebulaTransformParams.rotationY,
+      this.nebulaTransformParams.rotationZ
+    );
+
+    this.planetGroup.position.y = this.planetParams.verticalOffset;
+
+    this.scene.add(this.planetGroup);
+
+    const textureLoader = new THREE.TextureLoader(this.loadingManager);
+
+    const planetConfigs = [
+      {
+        name: 'Earth',
+        texture: '/assets/textures/planets/1k_earth.jpg',
+        size: 1.3,
+        atmosphereColor: new THREE.Color(0x26e6ff),
+        atmosphereIntensity: 0.7,
+        rotationSpeed: 0.007,
+      },
+      {
+        name: 'Venus',
+        texture: '/assets/textures/planets/1k_venus.jpg',
+        size: 1.0,
+        atmosphereColor: new THREE.Color(0xff9800),
+        atmosphereIntensity: 0.8,
+        rotationSpeed: 0.005,
+      },
+      {
+        name: 'Saturn',
+        texture: '/assets/textures/planets/1k_saturn.jpg',
+        size: 1.3,
+        atmosphereColor: new THREE.Color(0xffd095),
+        atmosphereIntensity: 0.6,
+        rotationSpeed: 0.012,
+        hasRing: true,
+      },
+
+      {
+        name: 'Mars',
+        texture: '/assets/textures/planets/1k_mars.jpg',
+        size: 1.1,
+        atmosphereColor: new THREE.Color(1.0, 0.5, 0.3),
+        atmosphereIntensity: 0.4,
+        rotationSpeed: 0.008,
+        isMars: true,
+      },
+      {
+        name: 'Mercury',
+        texture: '/assets/textures/planets/1k_mercury_fictional.jpg',
+        size: 1.2,
+        atmosphereColor: new THREE.Color(0.7, 0.6, 0.5),
+        atmosphereIntensity: 0.3,
+        rotationSpeed: 0.01,
+      },
+      {
+        name: 'Jupiter',
+        texture: '/assets/textures/planets/1k_jupiter.jpg',
+        size: 1.8,
+        atmosphereColor: new THREE.Color(1.0, 0.7, 0.5),
+        atmosphereIntensity: 1.0,
+        rotationSpeed: 0.015,
+        isJupiter: true,
+      },
+      {
+        name: 'Neptune',
+        texture: '/assets/textures/planets/1k_neptune.jpg',
+        size: 1.2,
+        atmosphereColor: new THREE.Color(0x8a8fff),
+        atmosphereIntensity: 0.8,
+        rotationSpeed: 0.009,
+        isNeptune: true,
+      },
+      {
+        name: 'Pluto',
+        texture: '/assets/textures/planets/1k_pluto.jpg',
+        size: 1.2,
+        atmosphereColor: new THREE.Color(0xab8c6c),
+        atmosphereIntensity: 0.8,
+        rotationSpeed: 0.009,
+        isNeptune: true,
+      },
+    ];
+
+    planetConfigs.forEach((config, index) => {
+      const angleStep = (Math.PI * 2) / planetConfigs.length;
+      const angle = this.planetParams.startAngle + index * angleStep;
+
+      const x = Math.cos(angle) * this.planetParams.orbitRadius;
+      const z = Math.sin(angle) * this.planetParams.orbitRadius;
+
+      const y = Math.sin(angle * 2) * this.planetParams.orbitTilt;
+
+      this.createPlanet(
+        config,
+        new THREE.Vector3(x, y, z),
+        textureLoader,
+        angle
+      );
+    });
+  }
+
+  createPlanet(config, position, textureLoader, angle) {
+    const geometry = new THREE.SphereGeometry(config.size, 64, 64);
+
+    let material;
+    let fragmentShader = planetFragmentShader;
+
+    if (config.isJupiter) {
+      fragmentShader = jupiterFragmentShader;
+    } else if (config.isMars) {
+      fragmentShader = marsFragmentShader;
+    } else if (config.isNeptune) {
+      fragmentShader = neptuneFragmentShader;
+    }
+
+    const uniforms = {
+      uTexture: { value: textureLoader.load(config.texture) },
+      uTime: { value: 0 },
+      uLightPosition: { value: this.planetParams.lightPosition.clone() },
+      uPlanetPosition: { value: position.clone() },
+      uAtmosphereColor: { value: config.atmosphereColor },
+      uAtmosphereIntensity: { value: config.atmosphereIntensity },
+      uRotationSpeed: { value: config.rotationSpeed },
+    };
+
+    if (config.isJupiter) {
+      uniforms.uStormIntensity = { value: 0.5 };
+    }
+
+    material = new THREE.ShaderMaterial({
+      vertexShader: planetVertexShader,
+      fragmentShader: fragmentShader,
+      uniforms: uniforms,
+      transparent: false,
+    });
+
+    const planet = new THREE.Mesh(geometry, material);
+    planet.position.copy(position);
+    planet.userData.config = config;
+    planet.userData.angle = angle;
+    planet.userData.baseY = position.y;
+
+    if (config.hasRing) {
+      const ringGeometry = new THREE.RingGeometry(
+        config.size * 1.5,
+        config.size * 2.8,
+        128
+      );
+      const ringMaterial = new THREE.ShaderMaterial({
+        vertexShader: saturnRingVertexShader,
+        fragmentShader: saturnRingFragmentShader,
+        uniforms: {
+          uTime: { value: 0 },
+          uLightPosition: { value: this.planetParams.lightPosition.clone() },
+          uOpacity: { value: 0.7 },
+          uRingColor: { value: new THREE.Color(0.9, 0.85, 0.7) },
+          uRingCount: { value: 30.0 },
+          uGlowIntensity: { value: 0.8 },
+        },
+        transparent: true,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+
+      const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+      ring.rotation.x = Math.PI / 2;
+      planet.add(ring);
+      planet.userData.ring = ring;
+    }
+
+    this.planetGroup.add(planet);
+    this.planets.push(planet);
+  }
+
+  updatePlanets(elapsedTime) {
+    this.planets.forEach((planet) => {
+      planet.material.uniforms.uTime.value = elapsedTime;
+
+      const rotationSpeed = planet.userData.config.rotationSpeed || 0.01;
+      planet.rotation.y = elapsedTime * rotationSpeed * 2;
+
+      if (planet.userData.ring) {
+        planet.userData.ring.material.uniforms.uTime.value = elapsedTime;
+
+        planet.userData.ring.rotation.z = elapsedTime * 0.05;
+      }
+
+      const floatSpeed = 0.3;
+      const floatAmount = 0.05;
+      planet.position.y =
+        planet.userData.baseY +
+        Math.sin(elapsedTime * floatSpeed + planet.userData.angle) *
+          floatAmount;
+    });
+  }
+
+  repositionPlanets() {
+    this.planets.forEach((planet, index) => {
+      const angleStep = (Math.PI * 2) / this.planets.length;
+      const angle = this.planetParams.startAngle + index * angleStep;
+
+      const x = Math.cos(angle) * this.planetParams.orbitRadius;
+      const z = Math.sin(angle) * this.planetParams.orbitRadius;
+      const y = Math.sin(angle * 2) * this.planetParams.orbitTilt;
+
+      planet.position.set(x, y, z);
+      planet.userData.angle = angle;
+      planet.userData.baseY = y;
+    });
+  }
+
+  updatePlanetLighting() {
+    this.planets.forEach((planet) => {
+      planet.material.uniforms.uLightPosition.value.copy(
+        this.planetParams.lightPosition
+      );
+      if (planet.userData.ring) {
+        planet.userData.ring.material.uniforms.uLightPosition.value.copy(
+          this.planetParams.lightPosition
+        );
+      }
+    });
+  }
+
   initLights() {
     this.ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
     this.scene.add(this.ambientLight);
@@ -941,7 +1190,7 @@ class SpaceRenderer {
 
   initGUI() {
     if (!this.gui) return;
-    
+
     const nebulaFolder = this.gui.addFolder('Nebula Settings');
 
     const transformFolder = nebulaFolder.addFolder('Transform');
@@ -1347,6 +1596,71 @@ class SpaceRenderer {
 
     asteroidsFolder.close();
 
+    const planetsFolder = this.gui.addFolder('Planets');
+
+    const planetOrbitFolder = planetsFolder.addFolder('Orbit Configuration');
+    planetOrbitFolder
+      .add(this.planetParams, 'orbitRadius', 5, 30, 0.5)
+      .name('Orbit Radius')
+      .onChange(() => this.repositionPlanets());
+    planetOrbitFolder
+      .add(this.planetParams, 'startAngle', -Math.PI, Math.PI, 0.1)
+      .name('Start Angle')
+      .onChange(() => this.repositionPlanets());
+    planetOrbitFolder
+      .add(this.planetParams, 'verticalOffset', -10, 10, 0.5)
+      .name('Vertical Offset')
+      .onChange((v) => {
+        if (this.planetGroup) this.planetGroup.position.y = v;
+      });
+    planetOrbitFolder
+      .add(this.planetParams, 'orbitTilt', 0, 2, 0.05)
+      .name('Orbit Tilt')
+      .onChange(() => this.repositionPlanets());
+    planetOrbitFolder.close();
+
+    const planetLightFolder = planetsFolder.addFolder('Light Position');
+    planetLightFolder
+      .add(this.planetParams.lightPosition, 'x', -100, 100, 1)
+      .name('X')
+      .onChange(() => this.updatePlanetLighting());
+    planetLightFolder
+      .add(this.planetParams.lightPosition, 'y', -100, 100, 1)
+      .name('Y')
+      .onChange(() => this.updatePlanetLighting());
+    planetLightFolder
+      .add(this.planetParams.lightPosition, 'z', -100, 100, 1)
+      .name('Z')
+      .onChange(() => this.updatePlanetLighting());
+    planetLightFolder.close();
+
+    const saturnPlanet = this.planets.find(
+      (p) => p.userData.config.name === 'Saturn'
+    );
+    if (saturnPlanet && saturnPlanet.userData.ring) {
+      const ringFolder = planetsFolder.addFolder('Saturn Ring');
+      const ringUniforms = saturnPlanet.userData.ring.material.uniforms;
+
+      ringFolder
+        .add(ringUniforms.uRingCount, 'value', 5, 30, 1)
+        .name('Ring Count');
+      ringFolder
+        .add(ringUniforms.uGlowIntensity, 'value', 0, 2, 0.1)
+        .name('Glow Intensity');
+      ringFolder
+        .add(ringUniforms.uOpacity, 'value', 0, 1, 0.05)
+        .name('Opacity');
+      ringFolder
+        .addColor({ color: '#e6d9b3' }, 'color')
+        .name('Ring Color')
+        .onChange((v) => {
+          ringUniforms.uRingColor.value.set(v);
+        });
+      ringFolder.close();
+    }
+
+    planetsFolder.close();
+
     const spaceFolder = this.gui.addFolder('Space Sphere');
 
     const gradientFolder = spaceFolder.addFolder('Gradient Color Stops');
@@ -1480,7 +1794,7 @@ class SpaceRenderer {
       0.1,
       1000
     );
-    this.camera.position.set(-26.7, 2.95, 13.2);
+    this.camera.position.set(-26.7, 2.95, 10.2);
     this.camera.lookAt(0, 2.5, 0);
     this.scene.add(this.camera);
 
@@ -1511,7 +1825,7 @@ class SpaceRenderer {
     this.controls.target.set(0, 2.5, 0);
     this.controls.enableDamping = true;
     this.controls.enablePan = false;
-    this.controls.enableRotate = false;
+    // this.controls.enableRotate = false;
     this.controls.dampingFactor = 0.05;
     this.controls.minDistance = 1;
     this.controls.maxDistance = 40;
@@ -1622,6 +1936,7 @@ class SpaceRenderer {
     }
 
     this.updateAsteroids(deltaTime);
+    this.updatePlanets(elapsedTime);
 
     if (this.parallaxParams.enabled && this.initialCameraPosition) {
       const parallaxX = this.mouse.x * this.parallaxParams.strength;
